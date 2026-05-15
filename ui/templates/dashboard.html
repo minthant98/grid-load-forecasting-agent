@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="card">
+    <h2>System Status</h2>
+    {% if latest_decision %}
+        <div style="margin-bottom: 16px;">
+            <span class="badge badge-{{ latest_decision.classification.lower() }}">
+                {{ latest_decision.classification }}
+            </span>
+        </div>
+        <div>
+            <div class="stat">
+                <div class="label">Peak Forecast</div>
+                <div class="value">{{ "{:,.0f}".format(latest_decision.peak_forecast) }} MW</div>
+            </div>
+            <div class="stat">
+                <div class="label">Forecast ID</div>
+                <div class="value" style="font-size:14px; color:#8a9bb0;">
+                    {{ latest_decision.forecast_id[:8] }}...
+                </div>
+            </div>
+        </div>
+
+        {% if latest_decision.decisions %}
+            {% set last = latest_decision.decisions[-1] %}
+            {% if last.node == 'daily_briefing' %}
+                <div class="briefing" style="margin-top: 20px;">
+                    {{ last.output }}
+                </div>
+            {% endif %}
+        {% endif %}
+
+    {% else %}
+        <p style="color: #8a9bb0;">No agent runs yet. 
+            <a href="/docs#/agent/run_agent_api_agent_run_post" 
+               style="color: #4a9eff;">Run the agent</a> to see results.
+        </p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>48-Hour Demand Forecast</h2>
+    <canvas id="forecastChart" height="80"></canvas>
+</div>
+
+<div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+        <h2 style="margin-bottom:4px;">Manual Agent Run</h2>
+        <p style="font-size:13px; color:#8a9bb0;">
+            Agent runs automatically every 6 hours
+        </p>
+    </div>
+    <button class="btn" id="runBtn">Run Agent Now</button>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Chart
+    const forecastData = {{ forecast_json | safe }};
+
+    const labels    = forecastData.map(r => r.timestamp.substring(11, 16));
+    const predicted = forecastData.map(r => r.predicted_mw);
+    const lower     = forecastData.map(r => r.lower_bound);
+    const upper     = forecastData.map(r => r.upper_bound);
+
+    const ctx = document.getElementById('forecastChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'Predicted MW',
+                    data: predicted,
+                    borderColor: '#4a9eff',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    tension: 0.3,
+                    fill: false,
+                },
+                {
+                    label: 'Upper Bound',
+                    data: upper,
+                    borderColor: 'transparent',
+                    backgroundColor: 'rgba(74,158,255,0.1)',
+                    pointRadius: 0,
+                    fill: '+1',
+                    tension: 0.3,
+                },
+                {
+                    label: 'Lower Bound',
+                    data: lower,
+                    borderColor: 'transparent',
+                    backgroundColor: 'rgba(74,158,255,0.1)',
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.3,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#8a9bb0' } } },
+            scales: {
+                x: {
+                    ticks: { color: '#8a9bb0', maxTicksLimit: 12 },
+                    grid:  { color: '#1e2d3d' }
+                },
+                y: {
+                    ticks: { color: '#8a9bb0' },
+                    grid:  { color: '#1e2d3d' }
+                }
+            }
+        }
+    });
+
+    // Button
+    document.getElementById('runBtn').addEventListener('click', async function() {
+        this.disabled = true;
+        this.textContent = 'Running...';
+
+        try {
+            const res  = await fetch('/api/agent/run', { method: 'POST' });
+            const data = await res.json();
+            alert(`Done.\nClassification: ${data.classification}\nPeak: ${data.peak_forecast.toLocaleString()} MW`);
+            location.reload();
+        } catch (e) {
+            alert('Agent run failed. Check console.');
+        } finally {
+            this.disabled = false;
+            this.textContent = 'Run Agent Now';
+        }
+    });
+});
+</script>
+{% endblock %}

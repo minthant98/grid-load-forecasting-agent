@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="card">
+    <h2>Agent Decision Log</h2>
+
+    {% if decisions %}
+    <table>
+        <thead>
+            <tr>
+                <th>Forecast ID</th>
+                <th>Classification</th>
+                <th>Peak Forecast</th>
+                <th>Node</th>
+                <th>Output</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in decisions %}
+            <tr>
+                <td style="font-family:monospace; font-size:12px;">
+                    {{ d.forecast_id[:8] }}...
+                </td>
+                <td>
+                    <span class="badge badge-{{ d.classification.lower() }}">
+                        {{ d.classification }}
+                    </span>
+                </td>
+                <td>{{ "{:,.0f}".format(d.peak_forecast) }} MW</td>
+                <td style="color:#8a9bb0;">
+                    {% if d.decisions %}{{ d.decisions[-1].node }}{% endif %}
+                </td>
+                <td style="max-width:400px; overflow:hidden; 
+                           text-overflow:ellipsis; white-space:nowrap;">
+                    {% if d.decisions %}
+                        {% set output = d.decisions[-1].output %}
+                        {% if output is string %}
+                            {{ output[:120] }}...
+                        {% else %}
+                            {{ output | tojson | truncate(120) }}
+                        {% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p style="color:#8a9bb0;">No decisions yet. Run the agent from the dashboard.</p>
+    {% endif %}
+</div>
+{% endblock %}
